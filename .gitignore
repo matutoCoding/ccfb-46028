@@ -16,3 +16,11 @@ node_modules/
 __pycache__/
 .venv/
 venv/
+dist/
+*.log
+preview.log
+scripts/shots/
+scripts/.calib-out.mjs
+scripts/.wgsl-out.mjs
+scripts/smoke-console.log
+scripts/smoke-errors.log

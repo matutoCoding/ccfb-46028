@@ -1,0 +1,20 @@
+{
+  "name": "gas-flame-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview --port 4173",
+    "smoke": "node scripts/smoke.mjs",
+    "calibrate": "node scripts/calibrate.mjs"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.54",
+    "puppeteer-core": "^23.10.4",
+    "typescript": "~5.6.3",
+    "vite": "^5.4.11"
+  }
+}
