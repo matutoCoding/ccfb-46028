@@ -1,0 +1,27 @@
+{
+  "name": "gas-cooker-flame-sim",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "燃气灶火焰形态仿真与检测系统 (TypeScript + WebGPU 体渲染)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check:wgsl": "node scripts/check-wgsl.mjs",
+    "check:gpu": "esbuild scripts/gpu-render-check.ts --bundle --platform=node --format=esm --external:webgpu --outfile=scripts/.tmp-render-check.mjs && node scripts/.tmp-render-check.mjs",
+    "check:seed": "tsx scripts/verify-seed.ts",
+    "test:e2e": "node scripts/e2e-check.mjs"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "vitest": "^2.1.4",
+    "webgpu": "^0.6.2"
+  }
+}

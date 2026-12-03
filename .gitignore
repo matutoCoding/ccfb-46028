@@ -16,3 +16,8 @@ node_modules/
 __pycache__/
 .venv/
 venv/
+dist/
+scripts/tmp-build/
+scripts/*.bundle.mjs
+scripts/.tmp-*.mjs
+scripts/out/
