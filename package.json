@@ -1,0 +1,22 @@
+{
+  "name": "gas-flame-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "燃气灶火焰形态仿真与检测系统 (TypeScript + WebGPU/WGSL + IndexedDB)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview --port 46028 --strictPort",
+    "verify": "tsx scripts/verify.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@webgpu/types": "^0.1.51",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

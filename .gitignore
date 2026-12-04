@@ -16,3 +16,10 @@ node_modules/
 __pycache__/
 .venv/
 venv/
+
+# 构建产物
+dist/
+
+# 浏览器自动化的持久配置与截图产物（脚本可重新生成）
+scripts/.pw-profile/
+scripts/shots/
