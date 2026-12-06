@@ -1,0 +1,23 @@
+{
+  "name": "gas-hob-flame-sim",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "燃气灶火焰形态仿真与检测系统 (TypeScript + WebGPU 体渲染)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc -p scripts/tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "check:sim": "rolldown scripts/check-sim.ts -f esm -p node -o node_modules/.cache/check-sim.mjs && node node_modules/.cache/check-sim.mjs",
+    "check:seed": "rolldown scripts/verify-seed.ts -f esm -p node -o node_modules/.cache/verify-seed.mjs && node node_modules/.cache/verify-seed.mjs",
+    "check:wgsl": "rolldown scripts/check-wgsl.ts -f cjs -p node -e webgpu -o node_modules/.cache/check-wgsl.cjs && node node_modules/.cache/check-wgsl.cjs",
+    "check:all": "npm run check:sim && npm run check:seed && npm run check:wgsl"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@webgpu/types": "0.1.74",
+    "typescript": "^5.9.3",
+    "vite": "8.4.1",
+    "webgpu": "^0.6.2"
+  }
+}

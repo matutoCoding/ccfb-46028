@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>燃气灶火焰形态仿真与检测系统</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">🔥</span>
+          <div>
+            <h1>火焰仿真台</h1>
+            <small>Flame Sim &amp; Inspection</small>
+          </div>
+        </div>
+        <nav id="nav"></nav>
+        <div class="sidebar-foot">
+          <span id="db-status" class="dot"></span>
+          <span id="db-status-text">IndexedDB 初始化中…</span>
+        </div>
+      </aside>
+      <main id="view" class="view"></main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
