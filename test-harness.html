@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>WebGPU 无头验证</title></head>
+<body>
+<pre id="out">pending</pre>
+<script type="module">
+  const out = document.getElementById('out');
+  const log = (msg) => { out.textContent += '\n' + msg; };
+  const results = [];
+  try {
+    // ---- 1. WebGPU 可用性 ----
+    if (!navigator.gpu) throw new Error('navigator.gpu 不可用（检查启动参数 --enable-unsafe-swiftshader）');
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error('无适配器');
+    const device = await adapter.requestDevice();
+    log('OK WebGPU device: ' + (adapter.info?.description || 'swiftshader'));
+    results.push(['gpu-device', true]);
+
+    // ---- 2. 编译生产 WGSL ----
+    const mod = await import('/src/gpu/wgsl.ts');
+    const shader = device.createShaderModule({ code: mod.FLAME_WGSL });
+    const info = await shader.getCompilationInfo();
+    const errors = info.messages.filter((m) => m.type === 'error');
+    if (errors.length) {
+      for (const e of errors) log(`WGSL ERROR line ${e.lineNum}: ${e.message}`);
+      throw new Error('WGSL 编译失败 ' + errors.length + ' 处');
+    }
+    log('OK WGSL 编译通过（' + info.messages.length + ' 条提示，无错误）');
+    results.push(['wgsl-compile', true]);
+
+    // ---- 3. 建管线 + 绑定（验证 uniform/storage 布局匹配）----
+    const uniform = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const heat = device.createBuffer({ size: 64 * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    const pipeline = device.createRenderPipeline({
+      layout: 'auto',
+      vertex: { module: shader, entryPoint: 'vsFull' },
+      fragment: { module: shader, entryPoint: 'fsMain', targets: [{ format: navigator.gpu.getPreferredCanvasFormat() }] },
+      primitive: { topology: 'triangle-list' },
+    });
+    const bg = device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniform } },
+        { binding: 1, resource: { buffer: heat } },
+      ],
+    });
+    log('OK 渲染管线与绑定组创建成功');
+    results.push(['pipeline-bindgroup', true]);
+
+    // ---- 4. 实际绘制一帧到离屏纹理 ----
+    const target = device.createTexture({
+      size: [256, 256], format: navigator.gpu.getPreferredCanvasFormat(),
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    const enc = device.createCommandEncoder();
+    const pass = enc.beginRenderPass({
+      colorAttachments: [{
+        view: target.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 },
+        loadOp: 'clear', storeOp: 'store',
+      }],
+    });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bg);
+    pass.draw(3);
+    pass.end();
+    device.queue.submit([enc.finish()]);
+    // 软件光栅后端 onSubmittedWorkDone 在 headless 虚拟时间下可能不推进，
+    // 改为提交后主动查校验错误（scoped error）判定一帧是否合法
+    const ok = await new Promise((resolve) => {
+      device.pushErrorScope('validation');
+      const probe = device.createCommandEncoder();
+      const p2 = probe.beginRenderPass({
+        colorAttachments: [{
+          view: target.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 },
+          loadOp: 'clear', storeOp: 'store',
+        }],
+      });
+      p2.setPipeline(pipeline);
+      p2.setBindGroup(0, bg);
+      p2.draw(3);
+      p2.end();
+      device.queue.submit([probe.finish()]);
+      device.popErrorScope().then((err) => resolve(!err));
+      setTimeout(() => resolve(false), 3000);
+    });
+    if (!ok) throw new Error('绘制帧触发 validation error');
+    log('OK 离屏一帧绘制提交并通过校验');
+    results.push(['draw-frame', true]);
+  } catch (err) {
+    log('FAIL ' + (err?.message ?? err));
+    results.push(['gpu-flow', false]);
+  }
+
+  // ---- 5. 物理确定性与四工况覆盖 ----
+  try {
+    const [{ simulate, reproducibilityCheck, ringPortCount }, { SEED_BURNERS, SEED_GASES }] = await Promise.all([
+      import('/src/physics.ts'), import('/src/seed.ts'),
+    ]);
+    const gas = SEED_GASES[0];
+    const regimes = new Set();
+    let detOk = true;
+    for (const burner of SEED_BURNERS) {
+      const params = {
+        burnerId: burner.id, gasId: gas.id,
+        layout: { burnerId: burner.id, rings: burner.rings.map((r) => ({ ...r })) },
+        primaryAirRatio: 0.65, supplyPressure: gas.pressure,
+        windSpeed: 0, windDirection: 0, potHeight: 28, potDiameter: 220, seed: 7,
+      };
+      const check = reproducibilityCheck(burner, gas, params, 4);
+      if (!check.passed) { detOk = false; log(`FAIL 复现性 ${burner.name}: ${check.mismatchField}`); }
+      const r = simulate(burner, gas, params);
+      regimes.add(r.regime);
+      log(`OK ${burner.name}: 工况=${r.regime} 负荷=${r.actualLoad.toFixed(2)}kW 焰高=${r.flameHeight.toFixed(1)}mm 效率=${(r.thermalEfficiency * 100).toFixed(1)}% 孔数=${r.rings.map((x) => x.portCount).join('/')}`);
+    }
+    results.push(['determinism', detOk]);
+
+    // 四工况强制覆盖（用 session 的预置思路直接构造）
+    const burner = SEED_BURNERS[0];
+    const mk = (alpha, scale) => ({
+      burnerId: burner.id, gasId: gas.id,
+      layout: { burnerId: burner.id, rings: burner.rings.map((r) => ({ ...r, portDiameter: r.portDiameter * scale })) },
+      primaryAirRatio: alpha, supplyPressure: gas.pressure,
+      windSpeed: 0, windDirection: 0, potHeight: 28, potDiameter: 220, seed: 7,
+    });
+    const cases = [
+      ['正常蓝焰', mk(0.7, 1)], ['黄焰', mk(0.35, 1.3)],
+      ['离焰', mk(1.0, 0.55)], ['回火', mk(0.85, 3.2)],
+    ];
+    const got = new Set();
+    for (const [name, p] of cases) {
+      const r = simulate(burner, gas, p);
+      got.add(r.regime);
+      log(`预置[${name}] -> ${r.regime}（v/Sl=${r.rings[0].velocityRatio.toFixed(2)} 三指数=${r.metrics.liftIndex.toFixed(2)}/${r.metrics.flashbackIndex.toFixed(2)}/${r.metrics.yellowIndex.toFixed(2)}）`);
+    }
+    const full = ['normal-blue', 'yellow', 'lift', 'flashback'].every((x) => got.has(x));
+    results.push(['four-regimes', full]);
+    log(full ? 'OK 四种工况全部可由参数触发' : 'FAIL 工况未全覆盖: ' + [...got].join(','));
+  } catch (err) {
+    log('FAIL physics: ' + (err?.message ?? err));
+    results.push(['physics', false]);
+  }
+
+  document.title = 'RESULT ' + results.map(([k, v]) => `${k}=${v ? 'PASS' : 'FAIL'}`).join(' ');
+  log('=== ' + document.title);
+</script>
+</body>
+</html>

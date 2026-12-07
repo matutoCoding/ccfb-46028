@@ -1,0 +1,21 @@
+{
+  "name": "gas-stove-flame-sim",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "燃气灶火焰形态仿真与检测系统 (TypeScript + WebGPU/WGSL)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "verify:physics": "esbuild scripts/verify-physics.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/verify-physics.mjs && node node_modules/.tmp/verify-physics.mjs",
+    "verify:report": "esbuild scripts/check-report.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/check-report.mjs && node node_modules/.tmp/check-report.mjs",
+    "verify": "npm run typecheck && npm run verify:physics && npm run verify:report && npm run build"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.51",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10"
+  }
+}
